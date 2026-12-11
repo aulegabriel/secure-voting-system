@@ -198,3 +198,48 @@ class ResultsTests(Base):
         r = self.client.get(reverse("results_data", args=[self.election.id]))
         self.assertEqual(r.status_code, 200)
         self.assertIn("positions", r.json())
+
+
+class RealTimeCountingTests(Base):
+    """Objective (iv): real-time vote counting and result display."""
+
+    def ballot(self, pres):
+        return {self.pres.id: pres.id, self.sec.id: self.c.id}
+
+    def test_tally_increments_at_the_moment_the_vote_is_recorded(self):
+        services.cast_ballot(self.voter, self.election.id, self.ballot(self.a))
+        self.a.refresh_from_db(); self.b.refresh_from_db(); self.c.refresh_from_db()
+        self.assertEqual((self.a.vote_count, self.b.vote_count, self.c.vote_count), (1, 0, 1))
+
+    def test_failed_ballot_does_not_change_tally(self):
+        services.cast_ballot(self.voter, self.election.id, self.ballot(self.a))
+        with self.assertRaises(services.AlreadyVoted):
+            services.cast_ballot(self.voter, self.election.id, self.ballot(self.b))
+        self.a.refresh_from_db(); self.b.refresh_from_db()
+        self.assertEqual((self.a.vote_count, self.b.vote_count), (1, 0))
+
+    def test_tally_always_matches_vote_records(self):
+        for i in range(5):
+            v = User.objects.create_user(voter_code=f"T/{i}", email=f"t{i}@x.com", password=PW, full_name=f"T{i}")
+            services.cast_ballot(v, self.election.id, self.ballot(self.a if i % 2 else self.b))
+        data = services.election_results(self.election)
+        self.assertTrue(data["integrity"]["verified"])
+        self.assertEqual(data["integrity"]["vote_records"], 10)
+        pres = next(p for p in data["positions"] if p["title"] == "President")
+        self.assertEqual({c["name"]: c["votes"] for c in pres["candidates"]}, {"A": 2, "B": 3})
+
+    def test_tampered_tally_is_detected(self):
+        services.cast_ballot(self.voter, self.election.id, self.ballot(self.a))
+        Candidate.objects.filter(pk=self.b.pk).update(vote_count=50)  # simulate direct tampering
+        self.assertFalse(services.election_results(self.election)["integrity"]["verified"])
+
+    def test_results_feed_changes_immediately_after_a_vote(self):
+        self.full_login(self.admin)
+        before = self.client.get(reverse("results_data", args=[self.election.id])).json()
+        services.cast_ballot(self.voter, self.election.id, self.ballot(self.a))
+        after = self.client.get(reverse("results_data", args=[self.election.id])).json()
+        self.assertNotEqual(before["version"], after["version"])
+        self.assertEqual(after["turnout"]["voted"], before["turnout"]["voted"] + 1)
+        self.assertEqual(sum(t["n"] for t in after["timeline"]), 1)
+        self.assertIsNotNone(after["last_vote_at"])
+

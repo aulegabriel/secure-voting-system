@@ -1,8 +1,10 @@
 """
 Application-logic tier: vote casting and result calculation.
 """
+from datetime import timedelta
+
 from django.db import IntegrityError, transaction
-from django.db.models import Count
+from django.db.models import Count, F, Max
 from django.utils import timezone
 
 from .models import Candidate, Election, User, Vote, VoterParticipation
@@ -69,32 +71,69 @@ def cast_ballot(user, election_id, selections):
             Vote.objects.bulk_create(
                 [Vote(election=election, position=p, candidate=c, cast_at=now) for p, c in chosen]
             )
+            # Real-time counting: each chosen candidate's tally goes up by one in the SAME
+            # transaction, so the count can never disagree with the stored votes.
+            Candidate.objects.filter(pk__in=[c.pk for _, c in chosen]).update(vote_count=F("vote_count") + 1)
     except Election.DoesNotExist:
         raise VotingError("Election not found.")
     return election
 
 
+def _timeline(election, max_points=40):
+    """Ballots cast per time interval (from participation times only: never linked to choices).
+    The interval adapts to the length of voting so the chart stays readable."""
+    times = list(
+        VoterParticipation.objects.filter(election=election, has_voted=True)
+        .order_by("voted_at").values_list("voted_at", flat=True)
+    )
+    if not times:
+        return []
+    first = timezone.localtime(times[0])
+    last = timezone.localtime(times[-1])
+    span = max(1, (last - first).total_seconds())
+    step = 10
+    for step in (10, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 14400, 43200, 86400):
+        if span / step <= max_points:
+            break
+    start = first.replace(microsecond=0) - timedelta(seconds=(first.second % step) if step < 60 else first.second)
+    if step >= 3600:
+        start = start.replace(minute=0)
+    buckets = {}
+    for t in times:
+        idx = int((timezone.localtime(t) - start).total_seconds() // step)
+        buckets[idx] = buckets.get(idx, 0) + 1
+    fmt = "%H:%M:%S" if step < 60 else ("%H:%M" if step < 86400 else "%d %b")
+    out, cumulative = [], 0
+    for i in range(max(buckets) + 1):
+        cumulative += buckets.get(i, 0)
+        out.append({"t": (start + timedelta(seconds=i * step)).strftime(fmt), "n": buckets.get(i, 0), "total": cumulative})
+    return out
+
+
 def election_results(election):
-    """Live tally: votes per candidate, percentage per position, overall turnout."""
+    """Live tally: votes per candidate, percentage per position, turnout, integrity check and timeline."""
     positions = []
+    verified = True
     for position in election.positions.all():
         candidates = (
             Candidate.objects.filter(position=position)
-            .annotate(total=Count("votes"))
-            .order_by("-total", "full_name")
+            .annotate(recorded=Count("votes"))
+            .order_by("-vote_count", "full_name")
         )
-        position_total = sum(c.total for c in candidates)
-        top = candidates[0].total if candidates and candidates[0].total > 0 else None
-        leaders = [c for c in candidates if top is not None and c.total == top]
+        position_total = sum(c.vote_count for c in candidates)
+        top = candidates[0].vote_count if candidates and candidates[0].vote_count > 0 else None
+        leaders = [c for c in candidates if top is not None and c.vote_count == top]
         rows = []
         for c in candidates:
+            if c.vote_count != c.recorded:  # running tally must equal the anonymous vote records
+                verified = False
             rows.append({
                 "id": c.id,
                 "name": c.full_name,
                 "photo": c.photo.url if c.photo else "",
-                "votes": c.total,
-                "percent": round(c.total * 100 / position_total, 1) if position_total else 0.0,
-                "leading": top is not None and c.total == top,
+                "votes": c.vote_count,
+                "percent": round(c.vote_count * 100 / position_total, 1) if position_total else 0.0,
+                "leading": top is not None and c.vote_count == top,
             })
         positions.append({
             "id": position.id,
@@ -105,7 +144,10 @@ def election_results(election):
         })
 
     eligible = User.objects.filter(role=User.Role.VOTER, is_active=True).count()
-    voted = VoterParticipation.objects.filter(election=election, has_voted=True).count()
+    participations = VoterParticipation.objects.filter(election=election, has_voted=True)
+    voted = participations.count()
+    last = participations.aggregate(last=Max("voted_at"))["last"]
+    vote_records = Vote.objects.filter(election=election).count()
     return {
         "election": {
             "id": election.id,
@@ -119,6 +161,10 @@ def election_results(election):
             "voted": voted,
             "percent": round(voted * 100 / eligible, 1) if eligible else 0.0,
         },
+        "integrity": {"verified": verified, "vote_records": vote_records},
+        "last_vote_at": timezone.localtime(last).strftime("%H:%M:%S") if last else None,
+        "timeline": _timeline(election),
         "positions": positions,
+        "version": f"{voted}-{vote_records}-{election.status}",
         "updated_at": timezone.localtime().strftime("%H:%M:%S"),
     }

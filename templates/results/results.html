@@ -1,39 +1,60 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}Results · {{ election.title }}{% endblock %}
+{% block body_class %}{% if display %}display-mode{% endif %}{% endblock %}
 {% block content %}
+{% if not display %}
 <nav class="small mb-2">
   <a href="{% if user.is_admin %}{% url 'panel:election_detail' election.pk %}{% else %}{% url 'voter:dashboard' %}{% endif %}"><i class="bi bi-arrow-left"></i> Back</a>
 </nav>
+{% endif %}
 <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
   <div>
-    <h1 class="h4 mb-0">{{ election.title }} — Results</h1>
+    <h1 class="h4 mb-0 results-title">{{ election.title }} — Results</h1>
     <p class="small text-muted mb-0">
       <span id="live-dot" class="live-dot {% if data.election.is_open %}on{% endif %}"></span>
-      <span id="live-label">{% if data.election.is_open %}Live — updates every 5 seconds{% else %}{{ data.election.status_label }}{% endif %}</span>
-      · Last updated <span id="updated">{{ data.updated_at }}</span></p>
+      <span id="live-label">{% if data.election.is_open %}Live — updates automatically every 3 seconds{% else %}{{ data.election.status_label }}{% endif %}</span>
+      · Last vote <span id="last-vote">{{ data.last_vote_at|default:"—" }}</span>
+      · Checked <span id="updated">{{ data.updated_at }}</span></p>
+  </div>
+  <div class="d-flex gap-2 align-items-center">
+    <span id="integrity" class="badge rounded-pill {% if data.integrity.verified %}text-bg-success{% else %}text-bg-danger{% endif %}">
+      <i class="bi bi-shield-check"></i>
+      <span>{% if data.integrity.verified %}Tally verified · {{ data.integrity.vote_records }} vote records{% else %}Tally mismatch — check records{% endif %}</span></span>
+    {% if display %}
+      <a href="?" class="btn btn-sm btn-outline-secondary"><i class="bi bi-fullscreen-exit"></i> Exit</a>
+    {% else %}
+      <a href="?display=1" class="btn btn-sm btn-outline-primary"><i class="bi bi-display"></i> Display mode</a>
+    {% endif %}
   </div>
 </div>
 
-<div class="row g-3 mb-4">
-  <div class="col-md-4"><div class="stat"><span>Ballots cast</span><strong id="t-voted">{{ data.turnout.voted }}</strong></div></div>
-  <div class="col-md-4"><div class="stat"><span>Eligible voters</span><strong id="t-eligible">{{ data.turnout.eligible }}</strong></div></div>
-  <div class="col-md-4"><div class="stat"><span>Turnout</span><strong id="t-percent">{{ data.turnout.percent }}%</strong>
-    <div class="progress mt-2" style="height:6px"><div class="progress-bar" id="t-bar" style="width: {{ data.turnout.percent }}%"></div></div></div></div>
+<div class="row g-3 mb-3">
+  <div class="col-md-3 col-6"><div class="stat"><span>Ballots cast</span><strong id="t-voted">{{ data.turnout.voted }}</strong></div></div>
+  <div class="col-md-3 col-6"><div class="stat"><span>Eligible voters</span><strong id="t-eligible">{{ data.turnout.eligible }}</strong></div></div>
+  <div class="col-md-6"><div class="stat"><span>Turnout</span><strong id="t-percent">{{ data.turnout.percent }}%</strong>
+    <div class="progress mt-2" style="height:8px"><div class="progress-bar" id="t-bar" style="width: {{ data.turnout.percent }}%"></div></div></div></div>
+</div>
+
+<div class="card mb-3">
+  <div class="card-header bg-white d-flex justify-content-between"><strong>Ballots over time</strong><span class="small text-muted">bars: ballots in each interval · line: running total</span></div>
+  <div class="card-body"><div style="height:{% if display %}150{% else %}180{% endif %}px"><canvas id="timeline"></canvas></div>
+    <p id="timeline-empty" class="small text-muted mb-0 {% if data.timeline %}d-none{% endif %}">No ballots yet.</p></div>
 </div>
 
 <div id="positions" class="row g-3">
   {% for p in data.positions %}
-  <div class="col-lg-6">
+  <div class="{% if display %}col-lg-4{% else %}col-lg-6{% endif %}" data-pos="{{ p.id }}">
     <div class="card h-100">
-      <div class="card-header bg-white d-flex justify-content-between"><strong>{{ p.title }}</strong><span class="small text-muted">{{ p.total_votes }} votes</span></div>
+      <div class="card-header bg-white d-flex justify-content-between"><strong>{{ p.title }}</strong><span class="small text-muted"><span class="pos-total">{{ p.total_votes }}</span> votes</span></div>
       <div class="card-body">
         {% for c in p.candidates %}
-        <div class="result-row {% if c.leading %}leading{% endif %}">
-          <div class="d-flex justify-content-between small mb-1">
+        <div class="result-row {% if c.leading %}leading{% endif %}" data-cand="{{ c.id }}">
+          <div class="d-flex justify-content-between mb-1">
             <span>{% if c.leading %}<i class="bi bi-trophy-fill text-warning"></i> {% endif %}{{ c.name }}</span>
-            <span><strong>{{ c.votes }}</strong> · {{ c.percent }}%</span>
+            <span><strong class="cand-votes">{{ c.votes }}</strong> · <span class="cand-pct">{{ c.percent }}</span>%</span>
           </div>
-          <div class="progress" style="height:10px"><div class="progress-bar" style="width: {{ c.percent }}%"></div></div>
+          <div class="progress" style="height:12px"><div class="progress-bar" style="width: {{ c.percent }}%"></div></div>
         </div>
         {% endfor %}
         {% if p.tie %}<p class="small text-warning mb-0 mt-2"><i class="bi bi-exclamation-triangle"></i> Currently tied</p>{% endif %}
@@ -42,44 +63,94 @@
   </div>
   {% endfor %}
 </div>
+{{ data|json_script:"initial-data" }}
 {% endblock %}
 {% block scripts %}
+<script src="{% static 'vendor/chartjs/chart.umd.js' %}"></script>
 <script>
 (function () {
   const url = "{% url 'results_data' election.pk %}";
+  const POLL_MS = 3000;
+  const COLCLASS = "{% if display %}col-lg-4{% else %}col-lg-6{% endif %}";
+  let data = JSON.parse(document.getElementById('initial-data').textContent);
+  let version = data.version;
   const esc = s => String(s).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 
-  function render(d) {
-    document.getElementById('t-voted').textContent = d.turnout.voted;
-    document.getElementById('t-eligible').textContent = d.turnout.eligible;
-    document.getElementById('t-percent').textContent = d.turnout.percent + '%';
+  // ---- turnout timeline chart
+  const ctx = document.getElementById('timeline');
+  const chart = new Chart(ctx, {
+    data: {
+      labels: data.timeline.map(x => x.t),
+      datasets: [
+        { type: 'bar', label: 'Ballots', data: data.timeline.map(x => x.n), backgroundColor: '#5aa77f', yAxisID: 'y', borderRadius: 3, maxBarThickness: 36 },
+        { type: 'line', label: 'Running total', data: data.timeline.map(x => x.total), borderColor: '#0f5132', backgroundColor: '#0f5132', yAxisID: 'y1', tension: .25, pointRadius: 2 }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false, animation: { duration: 400 },
+      plugins: { legend: { display: false } },
+      scales: {
+        y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: '#eef2f0' }, title: { display: true, text: 'per interval' } },
+        y1: { beginAtZero: true, position: 'right', ticks: { precision: 0 }, grid: { display: false }, title: { display: true, text: 'total' } },
+        x: { grid: { display: false } }
+      }
+    }
+  });
+
+  function flash(el) { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
+  function setText(el, value) { if (el.textContent !== String(value)) { el.textContent = value; flash(el); } }
+
+  function render(d, changed) {
+    setText(document.getElementById('t-voted'), d.turnout.voted);
+    setText(document.getElementById('t-eligible'), d.turnout.eligible);
+    setText(document.getElementById('t-percent'), d.turnout.percent + '%');
     document.getElementById('t-bar').style.width = d.turnout.percent + '%';
     document.getElementById('updated').textContent = d.updated_at;
+    document.getElementById('last-vote').textContent = d.last_vote_at || '—';
     document.getElementById('live-dot').classList.toggle('on', d.election.is_open);
-    document.getElementById('live-label').textContent = d.election.is_open ? 'Live — updates every 5 seconds' : d.election.status_label;
+    document.getElementById('live-label').textContent = d.election.is_open ? 'Live — updates automatically every 3 seconds' : d.election.status_label;
+    const ib = document.getElementById('integrity');
+    ib.className = 'badge rounded-pill ' + (d.integrity.verified ? 'text-bg-success' : 'text-bg-danger');
+    ib.querySelector('span').textContent = d.integrity.verified ? ('Tally verified · ' + d.integrity.vote_records + ' vote records') : 'Tally mismatch — check records';
+    if (!changed) return;
+
+    // remember previous counts so changed rows can be highlighted
+    const prev = {};
+    document.querySelectorAll('[data-cand]').forEach(r => prev[r.dataset.cand] = r.querySelector('.cand-votes').textContent);
     document.getElementById('positions').innerHTML = d.positions.map(p => `
-      <div class="col-lg-6"><div class="card h-100">
-        <div class="card-header bg-white d-flex justify-content-between"><strong>${esc(p.title)}</strong><span class="small text-muted">${p.total_votes} votes</span></div>
+      <div class="${COLCLASS}" data-pos="${p.id}"><div class="card h-100">
+        <div class="card-header bg-white d-flex justify-content-between"><strong>${esc(p.title)}</strong><span class="small text-muted"><span class="pos-total">${p.total_votes}</span> votes</span></div>
         <div class="card-body">
           ${p.candidates.map(c => `
-            <div class="result-row ${c.leading ? 'leading' : ''}">
-              <div class="d-flex justify-content-between small mb-1">
+            <div class="result-row ${c.leading ? 'leading' : ''}" data-cand="${c.id}">
+              <div class="d-flex justify-content-between mb-1">
                 <span>${c.leading ? '<i class="bi bi-trophy-fill text-warning"></i> ' : ''}${esc(c.name)}</span>
-                <span><strong>${c.votes}</strong> · ${c.percent}%</span>
+                <span><strong class="cand-votes">${c.votes}</strong> · <span class="cand-pct">${c.percent}</span>%</span>
               </div>
-              <div class="progress" style="height:10px"><div class="progress-bar" style="width:${c.percent}%"></div></div>
+              <div class="progress" style="height:12px"><div class="progress-bar" style="width:${c.percent}%"></div></div>
             </div>`).join('')}
           ${p.tie ? '<p class="small text-warning mb-0 mt-2"><i class="bi bi-exclamation-triangle"></i> Currently tied</p>' : ''}
         </div></div></div>`).join('');
+    document.querySelectorAll('[data-cand]').forEach(r => {
+      if (prev[r.dataset.cand] !== undefined && prev[r.dataset.cand] !== r.querySelector('.cand-votes').textContent) flash(r);
+    });
+    chart.data.labels = d.timeline.map(x => x.t);
+    chart.data.datasets[0].data = d.timeline.map(x => x.n);
+    chart.data.datasets[1].data = d.timeline.map(x => x.total);
+    chart.update();
+    document.getElementById('timeline-empty').classList.toggle('d-none', d.timeline.length > 0);
+    document.body.dataset.version = d.version;   // used by automated latency tests
   }
 
   async function poll() {
     try {
       const r = await fetch(url, {headers: {'Accept': 'application/json'}, cache: 'no-store'});
-      if (r.ok) render(await r.json());
+      if (r.ok) { const d = await r.json(); const changed = d.version !== version; version = d.version; render(d, changed); }
     } catch (e) { /* network hiccup: try again next tick */ }
+    setTimeout(poll, POLL_MS);
   }
-  setInterval(poll, 5000);
+  document.body.dataset.version = version;
+  setTimeout(poll, POLL_MS);
 })();
 </script>
 {% endblock %}

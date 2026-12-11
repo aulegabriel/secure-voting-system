@@ -131,7 +131,8 @@ def results(request, election_id):
     if not _can_view_results(request.user, election):
         raise PermissionDenied("Results for this election have not been published.")
     data = services.election_results(election)
-    return render(request, "results/results.html", {"election": election, "data": data})
+    display = request.GET.get("display") == "1"  # full-screen mode for a projector or TV
+    return render(request, "results/results.html", {"election": election, "data": data, "display": display})
 
 
 @login_required

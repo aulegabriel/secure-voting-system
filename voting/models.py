@@ -159,6 +159,8 @@ class Candidate(models.Model):
     full_name = models.CharField(max_length=100)
     manifesto = models.TextField(blank=True, null=True)
     photo = models.ImageField(upload_to="candidates/", blank=True, null=True)
+    # Running tally, incremented in the same transaction that records each vote (Section 3.5.1, item 5)
+    vote_count = models.PositiveIntegerField(default=0, editable=False)
 
     class Meta:
         db_table = "candidates"

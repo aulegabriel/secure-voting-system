@@ -59,3 +59,16 @@ main { flex: 1; }
 .live-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #adb5bd; margin-right: 4px; vertical-align: middle; }
 .live-dot.on { background: #dc3545; animation: pulse 1.4s infinite; }
 @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(220,53,69,.6); } 70% { box-shadow: 0 0 0 8px rgba(220,53,69,0); } 100% { box-shadow: 0 0 0 0 rgba(220,53,69,0); } }
+
+/* Live results: highlight values that just changed */
+.flash { animation: flash 1.6s ease-out; }
+@keyframes flash { 0% { background-color: #fff3b0; } 100% { background-color: transparent; } }
+.result-row { border-radius: .4rem; padding: .25rem .35rem; margin-left: -.35rem; margin-right: -.35rem; }
+
+/* Display mode: full-screen results for a projector or TV */
+.display-mode .app-nav, .display-mode footer, .display-mode .messages { display: none !important; }
+.display-mode main.container { max-width: 100%; padding: 1.5rem 2.5rem; }
+.display-mode .results-title { font-size: 2.2rem; }
+.display-mode .stat strong { font-size: 2.6rem; }
+.display-mode .result-row { font-size: 1.25rem; }
+.display-mode .card-header strong { font-size: 1.3rem; }
