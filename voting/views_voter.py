@@ -2,6 +2,7 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
+from django.db import OperationalError
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods, require_POST
@@ -97,9 +98,15 @@ def submit(request, election_id):
     except services.VotingError as exc:
         messages.error(request, str(exc))
         return redirect("voter:dashboard")
-    finally:
-        drafts.pop(str(election.id), None)
+    except OperationalError:
+        # Database busy (e.g. many voters submitting at once). Nothing was saved; ask to retry.
+        drafts = request.session.get(BALLOT_KEY, {})
+        drafts[str(election.id)] = draft
         request.session[BALLOT_KEY] = drafts
+        messages.warning(request, "The server is busy. Your vote was NOT recorded yet — please press Submit again.")
+        return redirect("voter:review", election_id=election.id)
+    drafts.pop(str(election.id), None)
+    request.session[BALLOT_KEY] = drafts
     return redirect("voter:confirmation", election_id=election.id)
 
 
