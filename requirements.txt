@@ -1,4 +1,4 @@
-Django>=5.0,<5.2
+Django>=5.2.8,<6.0
 bcrypt>=4.1
 Pillow>=10.0
 gunicorn>=22.0
