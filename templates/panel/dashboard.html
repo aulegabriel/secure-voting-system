@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Admin dashboard{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between mb-4 gap-2">
+  <h1 class="h4 mb-0">Administrator dashboard</h1>
+  <div class="d-flex gap-2">
+    <a href="{% url 'panel:voter_create' %}" class="btn btn-outline-primary btn-sm"><i class="bi bi-person-plus"></i> Register voter</a>
+    <a href="{% url 'panel:election_create' %}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> New election</a>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3"><div class="stat"><span>Registered voters</span><strong>{{ total_voters }}</strong></div></div>
+  <div class="col-6 col-lg-3"><div class="stat"><span>Accredited</span><strong>{{ accredited }}</strong></div></div>
+  <div class="col-6 col-lg-3"><div class="stat"><span>Active elections</span><strong>{{ active_count }}</strong></div></div>
+  <div class="col-6 col-lg-3"><div class="stat"><span>Ballots cast (all)</span><strong>{{ total_votes }}</strong></div></div>
+</div>
+
+<div class="card">
+  <div class="card-header bg-white fw-semibold">Elections</div>
+  <div class="table-responsive">
+  <table class="table align-middle mb-0">
+    <thead class="table-light"><tr><th>Title</th><th>Schedule</th><th>Status</th><th class="text-center">Positions</th><th class="text-center">Candidates</th><th class="text-center">Voted</th><th></th></tr></thead>
+    <tbody>
+    {% for e in elections %}
+      <tr>
+        <td><a href="{% url 'panel:election_detail' e.id %}" class="fw-semibold">{{ e.title }}</a></td>
+        <td class="small text-muted">{{ e.start_time|date:"d M H:i" }} – {{ e.end_time|date:"d M H:i" }}</td>
+        <td>{% include "panel/_status.html" with e=e %}</td>
+        <td class="text-center">{{ e.n_positions }}</td>
+        <td class="text-center">{{ e.n_candidates }}</td>
+        <td class="text-center">{{ e.n_voted }}</td>
+        <td class="text-end text-nowrap">
+          <a href="{% url 'results' e.id %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-bar-chart"></i> Results</a>
+          <a href="{% url 'panel:election_detail' e.id %}" class="btn btn-sm btn-outline-primary">Manage</a>
+        </td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="7" class="text-center text-muted py-4">No elections yet. <a href="{% url 'panel:election_create' %}">Create the first one</a>.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+{% endblock %}

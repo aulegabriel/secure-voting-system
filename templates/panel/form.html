@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-7">
+    <nav class="small mb-2">
+      {% if election %}<a href="{% url 'panel:election_detail' election.pk %}"><i class="bi bi-arrow-left"></i> {{ election.title }}</a>
+      {% else %}<a href="{% url back|default:'panel:dashboard' %}"><i class="bi bi-arrow-left"></i> Back</a>{% endif %}
+    </nav>
+    <div class="card shadow-sm">
+      <div class="card-body p-4">
+        <h1 class="h5 mb-3">{{ title }}</h1>
+        <form method="post" {% if multipart %}enctype="multipart/form-data"{% endif %} novalidate>
+          {% csrf_token %}
+          {% for e in form.non_field_errors %}<div class="alert alert-danger py-2">{{ e }}</div>{% endfor %}
+          {% for field in form %}
+            <div class="mb-3 {% if field.field.widget.input_type == 'checkbox' %}form-check{% endif %}">
+              {% if field.field.widget.input_type == 'checkbox' %}
+                {{ field }} <label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+              {% else %}
+                <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
+              {% endif %}
+              {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+              {% for e in field.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+            </div>
+          {% endfor %}
+          <button class="btn btn-primary"><i class="bi bi-check-lg"></i> Save</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

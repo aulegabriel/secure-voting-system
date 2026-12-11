@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Vote recorded{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-6 text-center">
+    <div class="success-mark"><i class="bi bi-check-lg"></i></div>
+    <h1 class="h3">Your vote has been recorded</h1>
+    <p class="text-muted">{{ election.title }}<br>Submitted {{ participation.voted_at|date:"d M Y, H:i:s" }}</p>
+    <p class="small text-muted">Your choices are stored anonymously — they are not linked to your Voter ID.
+      You cannot vote again in this election.</p>
+    <a href="{% url 'voter:dashboard' %}" class="btn btn-primary mt-2">Back to my elections</a>
+    {% if election.results_public %}<a href="{% url 'results' election.id %}" class="btn btn-outline-primary mt-2">View results</a>{% endif %}
+  </div>
+</div>
+{% endblock %}

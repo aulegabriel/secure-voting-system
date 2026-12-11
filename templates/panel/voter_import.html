@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Import voters{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-7">
+    <nav class="small mb-2"><a href="{% url 'panel:voters' %}"><i class="bi bi-arrow-left"></i> Voters</a></nav>
+    <div class="card shadow-sm"><div class="card-body p-4">
+      <h1 class="h5">Import voters from CSV</h1>
+      <p class="small text-muted">First row must be the header. Example:</p>
+      <pre class="bg-light p-2 small rounded">voter_code,full_name,email,password
+CSC/2021/001,Ada Okafor,ada@example.com,Vote#2026ada</pre>
+      <form method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+        {{ form.file }}
+        {% if form.file.help_text %}<div class="form-text">{{ form.file.help_text }}</div>{% endif %}
+        {% for e in form.file.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+        <button class="btn btn-primary mt-3"><i class="bi bi-upload"></i> Import</button>
+      </form>
+      {% if report %}
+        <hr>
+        <p class="mb-1"><strong>{{ report.created }}</strong> voter(s) registered.</p>
+        {% if report.errors %}
+          <p class="small text-danger mb-1">{{ report.errors|length }} row(s) skipped:</p>
+          <ul class="small">{% for e in report.errors %}<li>{{ e }}</li>{% endfor %}</ul>
+        {% endif %}
+      {% endif %}
+    </div></div>
+  </div>
+</div>
+{% endblock %}

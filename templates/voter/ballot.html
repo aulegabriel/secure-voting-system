@@ -1,0 +1,40 @@
+{% extends "base.html" %}{% load vote_extras %}
+{% block title %}Ballot · {{ election.title }}{% endblock %}
+{% block content %}
+<ol class="steps steps-wide mb-4"><li class="done">Signed in</li><li class="active">Choose</li><li>Review</li><li>Submit</li></ol>
+<h1 class="h4">{{ election.title }}</h1>
+<p class="text-muted small">Choose <strong>one</strong> candidate for each position, then review your ballot. Nothing is recorded until you confirm.</p>
+
+<form method="post" id="ballot">
+  {% csrf_token %}
+  {% for position in positions %}
+  <fieldset class="card mb-4 position-block">
+    <div class="card-header bg-white">
+      <legend class="h6 mb-0"><span class="text-muted me-1">{{ forloop.counter }}.</span>{{ position.position_title }}</legend>
+    </div>
+    <div class="card-body">
+      <div class="row g-3">
+      {% for c in position.candidates.all %}
+        <div class="col-sm-6 col-lg-4">
+          <input class="btn-check" type="radio" name="position_{{ position.id }}" id="c{{ c.id }}" value="{{ c.id }}"
+                 {% if selected|get_item:position.id == c.id %}checked{% endif %} required>
+          <label class="candidate-option" for="c{{ c.id }}">
+            {% if c.photo %}<img src="{{ c.photo.url }}" alt="" class="cand-photo">{% else %}<span class="cand-photo cand-initials">{{ c.full_name|slice:":1" }}</span>{% endif %}
+            <span class="flex-grow-1">
+              <strong class="d-block">{{ c.full_name }}</strong>
+              {% if c.manifesto %}<span class="small text-muted manifesto">{{ c.manifesto|truncatechars:140 }}</span>{% endif %}
+            </span>
+            <i class="bi bi-check-circle-fill tick"></i>
+          </label>
+        </div>
+      {% endfor %}
+      </div>
+    </div>
+  </fieldset>
+  {% endfor %}
+  <div class="d-flex justify-content-between">
+    <a href="{% url 'voter:dashboard' %}" class="btn btn-outline-secondary">Cancel</a>
+    <button class="btn btn-primary px-4">Review ballot <i class="bi bi-arrow-right"></i></button>
+  </div>
+</form>
+{% endblock %}

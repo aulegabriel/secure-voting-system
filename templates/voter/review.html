@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Review ballot{% endblock %}
+{% block content %}
+<ol class="steps steps-wide mb-4"><li class="done">Signed in</li><li class="done">Choose</li><li class="active">Review</li><li>Submit</li></ol>
+<div class="row justify-content-center">
+  <div class="col-lg-7">
+    <div class="card shadow-sm">
+      <div class="card-body p-4">
+        <h1 class="h4 mb-1">Review your ballot</h1>
+        <p class="text-muted small">{{ election.title }} · Once submitted, your vote <strong>cannot be changed</strong>.</p>
+        <ul class="list-group list-group-flush mb-4">
+          {% for position, candidate in chosen %}
+          <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+            <span class="text-muted">{{ position.position_title }}</span>
+            <strong>{{ candidate.full_name }}</strong>
+          </li>
+          {% endfor %}
+        </ul>
+        <form method="post" action="{% url 'voter:submit' election.id %}" id="submitForm">
+          {% csrf_token %}
+          <div class="d-flex justify-content-between">
+            <a href="{% url 'voter:ballot' election.id %}" class="btn btn-outline-secondary"><i class="bi bi-pencil"></i> Change</a>
+            <button class="btn btn-success px-4" id="submitBtn"><i class="bi bi-send-check"></i> Submit my vote</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+// Prevent double-clicks; the server also rejects any repeat submission.
+document.getElementById('submitForm').addEventListener('submit', function () {
+  const b = document.getElementById('submitBtn'); b.disabled = true; b.innerHTML = 'Submitting…';
+});
+</script>
+{% endblock %}

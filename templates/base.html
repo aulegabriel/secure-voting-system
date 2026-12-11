@@ -1,0 +1,59 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ SITE_NAME }}{% endblock %} · {{ SITE_NAME }}</title>
+  <link href="{% static 'vendor/bootstrap/bootstrap.min.css' %}" rel="stylesheet">
+  <link href="{% static 'vendor/bootstrap-icons/bootstrap-icons.min.css' %}" rel="stylesheet">
+  <link href="{% static 'css/style.css' %}" rel="stylesheet">
+</head>
+<body class="{% block body_class %}{% endblock %}">
+{% if user.is_authenticated %}
+<nav class="navbar navbar-expand-lg navbar-dark app-nav">
+  <div class="container">
+    <a class="navbar-brand fw-semibold" href="{% if user.is_admin %}{% url 'panel:dashboard' %}{% else %}{% url 'voter:dashboard' %}{% endif %}">
+      <i class="bi bi-shield-lock-fill me-1"></i>{{ SITE_NAME }}
+    </a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#nav"><span class="navbar-toggler-icon"></span></button>
+    <div class="collapse navbar-collapse" id="nav">
+      <ul class="navbar-nav me-auto">
+        {% if user.is_admin %}
+          <li class="nav-item"><a class="nav-link" href="{% url 'panel:dashboard' %}"><i class="bi bi-speedometer2"></i> Dashboard</a></li>
+          <li class="nav-item"><a class="nav-link" href="{% url 'panel:voters' %}"><i class="bi bi-people"></i> Voters</a></li>
+          <li class="nav-item"><a class="nav-link" href="{% url 'panel:election_create' %}"><i class="bi bi-plus-circle"></i> New election</a></li>
+        {% else %}
+          <li class="nav-item"><a class="nav-link" href="{% url 'voter:dashboard' %}"><i class="bi bi-ui-checks"></i> My elections</a></li>
+        {% endif %}
+      </ul>
+      <span class="navbar-text me-3 small">
+        <i class="bi bi-person-circle"></i> {{ user.full_name }} <span class="badge text-bg-light ms-1">{{ user.get_role_display }}</span>
+      </span>
+      <form method="post" action="{% url 'logout' %}" class="d-inline">{% csrf_token %}
+        <button class="btn btn-sm btn-outline-light"><i class="bi bi-box-arrow-right"></i> Log out</button>
+      </form>
+    </div>
+  </div>
+</nav>
+{% endif %}
+
+<main class="{% block main_class %}container py-4{% endblock %}">
+  {% if messages %}
+    <div class="messages">
+    {% for m in messages %}
+      <div class="alert alert-{% if m.tags == 'error' %}danger{% else %}{{ m.tags }}{% endif %} alert-dismissible fade show" role="alert">
+        {{ m }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+      </div>
+    {% endfor %}
+    </div>
+  {% endif %}
+  {% block content %}{% endblock %}
+</main>
+
+<footer class="text-center text-muted small py-4">
+  {{ INSTITUTION_NAME }} · Web-Based Online Voting System with Secure Authentication
+</footer>
+<script src="{% static 'vendor/bootstrap/bootstrap.bundle.min.js' %}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

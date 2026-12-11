@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Log in{% endblock %}
+{% block body_class %}auth-bg{% endblock %}
+{% block main_class %}container auth-wrap{% endblock %}
+{% block content %}
+<div class="auth-card card shadow-sm">
+  <div class="card-body p-4 p-md-5">
+    <div class="text-center mb-4">
+      <div class="brand-mark"><i class="bi bi-shield-lock-fill"></i></div>
+      <h1 class="h4 mb-1">{{ SITE_NAME }}</h1>
+      <p class="text-muted small mb-0">{{ INSTITUTION_NAME }}</p>
+    </div>
+    <ol class="steps"><li class="active">Password</li><li>E-mail code</li><li>Vote</li></ol>
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {% for field in form %}
+        <div class="mb-3">
+          <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {% for e in field.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+        </div>
+      {% endfor %}
+      <button class="btn btn-primary w-100 py-2"><i class="bi bi-arrow-right-circle"></i> Continue</button>
+    </form>
+    <p class="text-muted small mt-4 mb-0"><i class="bi bi-info-circle"></i>
+      After your password is checked, a 6-digit code is sent to your registered e-mail. Voters are registered by the election administrator.</p>
+  </div>
+</div>
+{% endblock %}

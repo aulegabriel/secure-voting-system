@@ -1,0 +1,1 @@
+{% if e.status == 'active' %}<span class="badge text-bg-success">{% if e.is_open %}Open{% elif e.window_state == 'not_started' %}Scheduled{% else %}Time ended{% endif %}</span>{% elif e.status == 'closed' %}<span class="badge text-bg-secondary">Closed</span>{% else %}<span class="badge text-bg-warning">Pending</span>{% endif %}

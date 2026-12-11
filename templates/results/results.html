@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}Results · {{ election.title }}{% endblock %}
+{% block content %}
+<nav class="small mb-2">
+  <a href="{% if user.is_admin %}{% url 'panel:election_detail' election.pk %}{% else %}{% url 'voter:dashboard' %}{% endif %}"><i class="bi bi-arrow-left"></i> Back</a>
+</nav>
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+  <div>
+    <h1 class="h4 mb-0">{{ election.title }} — Results</h1>
+    <p class="small text-muted mb-0">
+      <span id="live-dot" class="live-dot {% if data.election.is_open %}on{% endif %}"></span>
+      <span id="live-label">{% if data.election.is_open %}Live — updates every 5 seconds{% else %}{{ data.election.status_label }}{% endif %}</span>
+      · Last updated <span id="updated">{{ data.updated_at }}</span></p>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-md-4"><div class="stat"><span>Ballots cast</span><strong id="t-voted">{{ data.turnout.voted }}</strong></div></div>
+  <div class="col-md-4"><div class="stat"><span>Eligible voters</span><strong id="t-eligible">{{ data.turnout.eligible }}</strong></div></div>
+  <div class="col-md-4"><div class="stat"><span>Turnout</span><strong id="t-percent">{{ data.turnout.percent }}%</strong>
+    <div class="progress mt-2" style="height:6px"><div class="progress-bar" id="t-bar" style="width: {{ data.turnout.percent }}%"></div></div></div></div>
+</div>
+
+<div id="positions" class="row g-3">
+  {% for p in data.positions %}
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header bg-white d-flex justify-content-between"><strong>{{ p.title }}</strong><span class="small text-muted">{{ p.total_votes }} votes</span></div>
+      <div class="card-body">
+        {% for c in p.candidates %}
+        <div class="result-row {% if c.leading %}leading{% endif %}">
+          <div class="d-flex justify-content-between small mb-1">
+            <span>{% if c.leading %}<i class="bi bi-trophy-fill text-warning"></i> {% endif %}{{ c.name }}</span>
+            <span><strong>{{ c.votes }}</strong> · {{ c.percent }}%</span>
+          </div>
+          <div class="progress" style="height:10px"><div class="progress-bar" style="width: {{ c.percent }}%"></div></div>
+        </div>
+        {% endfor %}
+        {% if p.tie %}<p class="small text-warning mb-0 mt-2"><i class="bi bi-exclamation-triangle"></i> Currently tied</p>{% endif %}
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  const url = "{% url 'results_data' election.pk %}";
+  const esc = s => String(s).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+
+  function render(d) {
+    document.getElementById('t-voted').textContent = d.turnout.voted;
+    document.getElementById('t-eligible').textContent = d.turnout.eligible;
+    document.getElementById('t-percent').textContent = d.turnout.percent + '%';
+    document.getElementById('t-bar').style.width = d.turnout.percent + '%';
+    document.getElementById('updated').textContent = d.updated_at;
+    document.getElementById('live-dot').classList.toggle('on', d.election.is_open);
+    document.getElementById('live-label').textContent = d.election.is_open ? 'Live — updates every 5 seconds' : d.election.status_label;
+    document.getElementById('positions').innerHTML = d.positions.map(p => `
+      <div class="col-lg-6"><div class="card h-100">
+        <div class="card-header bg-white d-flex justify-content-between"><strong>${esc(p.title)}</strong><span class="small text-muted">${p.total_votes} votes</span></div>
+        <div class="card-body">
+          ${p.candidates.map(c => `
+            <div class="result-row ${c.leading ? 'leading' : ''}">
+              <div class="d-flex justify-content-between small mb-1">
+                <span>${c.leading ? '<i class="bi bi-trophy-fill text-warning"></i> ' : ''}${esc(c.name)}</span>
+                <span><strong>${c.votes}</strong> · ${c.percent}%</span>
+              </div>
+              <div class="progress" style="height:10px"><div class="progress-bar" style="width:${c.percent}%"></div></div>
+            </div>`).join('')}
+          ${p.tie ? '<p class="small text-warning mb-0 mt-2"><i class="bi bi-exclamation-triangle"></i> Currently tied</p>' : ''}
+        </div></div></div>`).join('');
+  }
+
+  async function poll() {
+    try {
+      const r = await fetch(url, {headers: {'Accept': 'application/json'}, cache: 'no-store'});
+      if (r.ok) render(await r.json());
+    } catch (e) { /* network hiccup: try again next tick */ }
+  }
+  setInterval(poll, 5000);
+})();
+</script>
+{% endblock %}
