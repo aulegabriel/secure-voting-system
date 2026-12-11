@@ -168,6 +168,12 @@ DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", "E-Voting <no-reply@evoting.local
 # internet or SMTP. Never switch on in a real election.
 DEMO_SHOW_OTP = env_bool("DEMO_SHOW_OTP", False)
 
+# Demo mode: every OTP is this fixed 6-digit code (e.g. 000000) instead of a random one.
+# It still expires after OTP_VALID_MINUTES and works only once per login. Leave empty for a real election.
+DEMO_FIXED_OTP = env("DEMO_FIXED_OTP", "").strip()
+if DEMO_FIXED_OTP and not (len(DEMO_FIXED_OTP) == 6 and DEMO_FIXED_OTP.isdigit()):
+    raise ValueError("DEMO_FIXED_OTP must be exactly 6 digits, e.g. 000000")
+
 SITE_NAME = env("SITE_NAME", "SecureVote")
 INSTITUTION_NAME = env("INSTITUTION_NAME", "Students' Union Election")
 

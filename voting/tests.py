@@ -103,6 +103,29 @@ class AuthenticationTests(Base):
         self.assertEqual(len(mail.outbox), 0)
 
 
+class DemoFixedOTPTests(Base):
+    @override_settings(DEMO_FIXED_OTP="000000")
+    def test_fixed_demo_code_logs_in(self):
+        self.client.post(reverse("login"), {"voter_code": "CSC/1", "password": PW})
+        self.assertIn("000000", mail.outbox[-1].body)
+        r = self.client.post(reverse("verify_otp"), {"otp": "000000"})
+        self.assertRedirects(r, reverse("voter:dashboard"))
+
+    @override_settings(DEMO_FIXED_OTP="000000")
+    def test_fixed_demo_code_still_needs_correct_password(self):
+        self.client.post(reverse("login"), {"voter_code": "CSC/1", "password": "wrong"})
+        r = self.client.post(reverse("verify_otp"), {"otp": "000000"})
+        self.assertRedirects(r, reverse("login"))
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_codes_are_random_when_demo_setting_is_off(self):
+        codes = set()
+        for _ in range(3):
+            self.client.post(reverse("login"), {"voter_code": "CSC/1", "password": PW})
+            codes.add(otp_from_mail())
+        self.assertGreater(len(codes), 1)
+
+
 class AccessControlTests(Base):
     def test_anonymous_redirected_to_login(self):
         r = self.client.get(reverse("voter:dashboard"))

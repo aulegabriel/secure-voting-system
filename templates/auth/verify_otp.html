@@ -14,7 +14,7 @@
 
     {% if demo_otp %}
       <div class="alert alert-warning small"><i class="bi bi-cone-striped"></i>
-        <strong>Demo mode:</strong> your code is <code class="fs-6">{{ demo_otp }}</code>. Turn DEMO_SHOW_OTP off for a real election.</div>
+        <strong>Demo mode:</strong> your code is <code class="fs-6">{{ demo_otp }}</code>.{% if demo_fixed %} The demo code is always {{ demo_otp }}.{% else %} Turn DEMO_SHOW_OTP off for a real election.{% endif %}</div>
     {% endif %}
 
     <form method="post" novalidate>

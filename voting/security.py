@@ -17,7 +17,10 @@ log = logging.getLogger("voting.security")
 # ------------------------------------------------------------------ OTP
 
 def generate_otp():
-    """Cryptographically secure 6-digit code (000000-999999)."""
+    """Cryptographically secure 6-digit code (000000-999999).
+    If DEMO_FIXED_OTP is set (demonstrations only), that fixed code is used instead."""
+    if getattr(settings, "DEMO_FIXED_OTP", ""):
+        return settings.DEMO_FIXED_OTP
     return f"{secrets.randbelow(1_000_000):06d}"
 
 

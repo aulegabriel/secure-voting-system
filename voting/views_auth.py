@@ -39,7 +39,7 @@ def _send_otp(request, user):
         security.log.exception("Could not send OTP e-mail to %s", user.voter_code)
         messages.error(request, "We could not send your login code. Please try again shortly.")
         return False
-    if settings.DEMO_SHOW_OTP:
+    if settings.DEMO_SHOW_OTP or settings.DEMO_FIXED_OTP:
         request.session["demo_otp"] = code
     return True
 
@@ -107,7 +107,8 @@ def verify_otp_view(request):
         "minutes": settings.OTP_VALID_MINUTES,
         "expires_at": user.otp_expires_at,
         "resend_wait": security.resend_wait_seconds(user),
-        "demo_otp": request.session.get("demo_otp") if settings.DEMO_SHOW_OTP else None,
+        "demo_otp": request.session.get("demo_otp") if (settings.DEMO_SHOW_OTP or settings.DEMO_FIXED_OTP) else None,
+        "demo_fixed": bool(settings.DEMO_FIXED_OTP),
     }
     return render(request, "auth/verify_otp.html", ctx)
 
