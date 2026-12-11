@@ -25,7 +25,7 @@ class BootstrapMixin:
 class LoginForm(BootstrapMixin, forms.Form):
     voter_code = forms.CharField(label="Voter ID (Matric No / Staff ID)", max_length=30,
                                  widget=forms.TextInput(attrs={"autofocus": True, "autocomplete": "username",
-                                                               "placeholder": "e.g. CSC/2021/001"}))
+                                                               "placeholder": "e.g. BUS/CMP/23/54226"}))
     password = forms.CharField(widget=forms.PasswordInput(attrs={"autocomplete": "current-password"}))
 
     def __init__(self, *a, **kw):
